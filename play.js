@@ -29,7 +29,7 @@ function cards(fresh){
  $('#cards').innerHTML=S.cards.map(c=>`<button class="card ${c.done?'done':''} ${c.id===fresh?'new':''}" data-c="${c.id}">${ico(c.ic)}<span>${c.label}</span></button>`).join('')||'<p>No evidence yet. Go and bother him.</p>';
  const l=$('#cards');l.scrollLeft=l.scrollWidth}
 function tray(){
- $('#tray').innerHTML=Object.entries(TOOLS).filter(([k,t])=>!t.day||t.day<=G.day).map(([k,t])=>`<button data-g="${k}" ${k==='call'&&S.used.call?'disabled':''}>${ico(k)}<b>${t.n}</b><small>${t.c} min</small></button>`).join('')+`<button data-g="kopi">${ico('kopi')}<b>Kopi</b><small>Free</small></button>`}
+ $('#tray').innerHTML=Object.entries(TOOLS).filter(([k,t])=>(!t.day||t.day<=G.day)&&!(k==='puff'&&G.cut)).map(([k,t])=>`<button data-g="${k}" ${k==='call'&&S.used.call?'disabled':''}>${ico(k)}<b>${t.n}</b><small>${t.c} min</small></button>`).join('')+`<button data-g="kopi">${ico('kopi')}<b>Kopi</b><small>Free</small></button>`}
 
 /* ---------- results ---------- */
 function first(k,c){if(S.used[k])return false;S.used[k]=1;spend(c);return true}
@@ -73,7 +73,7 @@ function throwCard(id){
  else if(r.yes&&r.yes.includes(id)){c.done=true;if(Array.isArray(r.found)&&r.found.includes(id))S.found=true;SND.play('sad');say(r.yesay||'Ya, sir. That one is what I\'m saying.',p.truth==='sick'?'ill':'hurt')}
  else{setTimeout(()=>SND.play('bonk'),450);act('squash',350);spend(1);say(PICK(NO))}
  cards();if(!$('#w-mc').hidden)mc();spend(1)}
-function callBunk(){if(!first('call',5))return;const r=rx(P());SND.play('ring');S.wait=CALM?0:900;speak('On the phone',r.call[0]);card('call','call',r.call[1]);tray()}
+function callBunk(){if(!first('call',5))return;if(G.quiet){SND.play('ring');S.wait=CALM?0:900;speak('On the phone','...Don\'t know, sir. *click*');return tray()}const r=rx(P());SND.play('ring');S.wait=CALM?0:900;speak('On the phone',r.call[0]);card('call','call',r.call[1]);tray()}
 let sips=0;
 function kopi(){SND.play('slurp');sips++;speak('CPL Faizal (medic)',['Sir, that one my kopi.','Sir.','...You enjoy, sir.','I buy another one, sir. You pay.'][Math.min(3,sips-1)])}
 
@@ -142,5 +142,18 @@ document.addEventListener('click',e=>{
 /* bare hands: poke him, or the lizard */
 document.addEventListener('click',e=>{
  if(!e.target.closest('#scene')||!P()||S.leaving||H||e.target.closest('button,#say')||performance.now()-(drop.t||0)<400)return;
- if(e.target.closest('#cicak')){const t=$('#cicak');if(!t.classList.contains('hit')){t.classList.add('hit');SND.play('yelp');speak('CPL Faizal (medic)','Sir, please. The lizard been here longer than you.')}return}
+ if(e.target.closest('#cicak'))return lizard(e);
  const q=pt(e.clientX,e.clientY),z=zone(P(),q.x,q.y);if(z)strike('hand',z)});
+
+/* ---------- the clinic lizard: wanders, drops its tail when poked, grows it back ---------- */
+const LZ={x:470,y:340,a:-30,busy:0,n:0};
+function lizTo(x,y,ms){const l=$('#cicak .liz');if(!l)return;const a=Math.atan2(y-LZ.y,x-LZ.x)*180/Math.PI;let d=(a-LZ.a)%360;if(d>180)d-=360;if(d<-180)d+=360;LZ.a+=d;LZ.x=x;LZ.y=y;l.style.transition=CALM?'none':`transform ${ms}ms linear`;l.style.transform=`translate(${x}px,${y}px) rotate(${LZ.a}deg)`;l.classList.add('run');clearTimeout(LZ.t);LZ.t=setTimeout(()=>l.classList.remove('run'),ms)}
+const lizSpot=()=>[420+Math.random()*125,292+Math.random()*92];
+setInterval(()=>{if(CALM||document.hidden||Date.now()<LZ.busy||Math.random()<.45)return;lizTo(...lizSpot(),1700)},3200);
+function lizard(){
+ const c=$('#cicak'),l=$('#cicak .liz');if(Date.now()<LZ.busy)return;LZ.busy=Date.now()+1500;LZ.n++;SND.play('yelp');
+ if(!c.classList.contains('notail')){c.classList.add('notail');
+  $('#lizfall').innerHTML=`<g transform="translate(${LZ.x} ${LZ.y})"><g class="dropped"><path d="M-22 0q11-9 22 0t22 0" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M-22 0q11-9 22 0t22 0" fill="none" stroke="#d9b36a" stroke-width="5" stroke-linecap="round"/></g></g>`;
+  setTimeout(()=>{$('#lizfall').innerHTML=''},3600);clearTimeout(LZ.g);LZ.g=setTimeout(()=>c.classList.remove('notail'),16000)}
+ let s=lizSpot();while(Math.hypot(s[0]-LZ.x,s[1]-LZ.y)<60)s=lizSpot();lizTo(...s,260);
+ pop('CPL Faizal (medic)',['Sir, please. The lizard has been here longer than you.','Sir. He has a name. It\'s Staff Sergeant.','Sir, there is a queue.','He is the only one here who never reports sick, sir.'][Math.min(3,LZ.n-1)])}

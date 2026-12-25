@@ -8,6 +8,11 @@ const SND=(()=>{
   function tone(f,at,dur,v=.2,type='sine',f2){const t=ctx.currentTime+at,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,dur,v);o.connect(g).connect(out);o.start(t);o.stop(t+dur+.02)}
   function noise(at,dur,v=.2,f=1000,type='bandpass',q=1,f2){const t=ctx.currentTime+at,s=ctx.createBufferSource(),b=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=nb;s.loop=true;b.type=type;b.frequency.setValueAtTime(f,t);if(f2)b.frequency.exponentialRampToValueAtTime(f2,t+dur);b.Q.value=q;env(g,t,dur,v);s.connect(b).connect(g).connect(out);s.start(t,Math.random()*.5);s.stop(t+dur+.02)}
   const S={
+   rain(){noise(0,3.6,.22,2400,'bandpass',.5);noise(0,3.6,.16,600,'lowpass')},
+   sizzle(){noise(0,2.6,.2,5200,'bandpass',.7);for(let i=0;i<9;i++)noise(Math.random()*2.3,.04,.24,3200)},
+   siren(){for(let i=0;i<5;i++){tone(620,i*.5,.26,.12,'triangle',880);tone(880,i*.5+.25,.26,.12,'triangle',620)}},
+   mon(){for(let i=0;i<4;i++)tone(980,i*.95,.13,.12)},
+   cricket(){for(let k=0;k<4;k++)for(let i=0;i<5;i++)tone(4300,k*.75+i*.05,.03,.05,'square')},
    whistle(){for(let k=0;k<2;k++)for(let i=0;i<9;i++)tone(i%2?2550:2250,k*.46+i*.036,.04,.17,'square')},
    march(){for(let i=0;i<7;i++){noise(i*.24,.09,.9,230,'lowpass');tone(72,i*.24,.09,.3)}},
    boop(){tone(420,0,.12,.3,'sine',820)},

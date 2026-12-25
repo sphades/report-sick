@@ -12,10 +12,11 @@ function led(str){
  return `<svg viewBox="0 0 ${str.length*26} 38" aria-hidden="true">${[...str].map((c,i)=>`<g transform="translate(${i*26} 0)">${Object.keys(B).map(k=>`<path d="${B[k]}" class="${SEG[+c].includes(k)?'lit':'dim'}"/>`).join('')}</g>`).join('')}</svg>`}
 let hudKey='';
 function hud(){
- const left=Math.max(0,Math.ceil(END-S.t)),key=[Math.floor(S.t),S.i,S.closed,S.log.length].join();if(key===hudKey)return;hudKey=key;
+ const left=Math.max(0,Math.ceil(END-S.t)),key=[Math.floor(S.t),S.i,S.closed,S.log.length,G&&G.wrong,G&&G.rank].join();if(key===hudKey)return;hudKey=key;
  $('#h-time').innerHTML=led(hhmm(S.t));$('#h-time').setAttribute('aria-label','Time '+hhmm(S.t));
  $('#h-left').textContent=S.closed?'CLOSED':left+' MIN LEFT';$('#h-bar').style.width=Math.min(100,left/S.span*100)+'%';
  $('#h-pips').innerHTML=S.list.map((p,i)=>`<i class="${S.unseen.includes(i)?'miss':i<S.i||S.log.some(l=>l.i===i)?'done':i===S.i?'now':''}">${i+1}</i>`).join('');
+ if(G){const n=STEPS[Math.min(2,G.rank)],b=G.rank?STEPS[G.rank-1]:0;$('#h-rank').innerHTML=`<b>${RANK()}</b><span>${Array.from({length:n-b},(_,i)=>`<i class="${i<G.wrong-b?'x':''}"></i>`).join('')}</span><small>${G.rank<2?'to demotion':'to DB'}</small>`}
  $('#hud').classList.toggle('late',S.t>=END-15)}
 function cost(n){const f=document.createElement('span');f.className='cost';f.textContent='-'+n+' MIN';$('#h-clock').append(f);setTimeout(()=>f.remove(),1100)}
 
@@ -57,7 +58,7 @@ function speak(who,line,f,more){
  speak.d=setTimeout(()=>{if(S.face==='sleep')SND.play('snore');speak.t=setInterval(step,slow?42:22)},wait)}
 
 /* ---------- which music fits the moment ---------- */
-setInterval(()=>{const p=P(),sad=p&&(p.id==='teo'&&(S.confessed||S.closed)||p.id==='fai'||p.id==='lim3');SND.music(S.mood==='book'||S.mood==='home'?'book':sad?'teo':p&&S.t>=END-15?'rush':'clinic',S.paused)},200);
+setInterval(()=>{const p=P(),sad=p&&(p.id==='teo'&&(S.confessed||S.closed)||p.id==='fai'||p.id==='lim3');SND.music(S.mood==='silent'?'':S.mood==='sad'?'teo':S.mood==='book'||S.mood==='home'?'book':sad?'teo':p&&S.t>=END-15?'rush':'clinic',S.paused)},200);
 /* the ink wobbles, as if someone redraws him all the time. Dropped on slow machines. */
 let boil=!CALM,boilN=0,frames=0;
 setInterval(()=>{const w=$('#who');if(!w||document.hidden)return;if(!boil)return w.removeAttribute('filter');boilN=boilN%3+1;w.setAttribute('filter','url(#boil'+boilN+')')},180);
@@ -67,20 +68,27 @@ function f(){}
 
 /* ---------- charged: the regimental police come for him ----------
    drag: the fakers go kicking. quiet: a man who wasn't lying just goes. fall: he can't even do that. other: they came for someone else. Click to skip. */
-function arrest(p,line,after,done){
- const s=S,g=$('#gang'),mode=p.id==='lim3'?'fall':p.id==='aun'?'other':p.truth==='keng'||p.truth==='well'||p.id==='mum'?'drag':'quiet',T=[];let over=false;
+function arrest(p,line,after,done,med){
+ const s=S,g=$('#gang'),mode=med?(p.truth==='keng'?'med drag':'med quiet'):p.id==='lim3'?'fall':p.id==='aun'?'other':p.truth==='keng'||p.truth==='well'||p.id==='mum'?'drag':'quiet',T=[];let over=false;
  const at=(ms,f)=>T.push(setTimeout(()=>{if(S===s&&!over)f()},ms)),look=x=>{S.face=x;$('#who').innerHTML=face(p,x,S.bump)};
  const end=()=>{if(over)return;over=true;T.forEach(clearTimeout);$('#scene').removeEventListener('pointerdown',end);if(S!==s)return;speak.end=null;g.setAttribute('class','');g.insertBefore($('#mover'),$('#copR'));$('#mover').setAttribute('class','');$('#copL').innerHTML=$('#copR').innerHTML='';if(mode!=='other'){$('#who').innerHTML='';whoKey=''}$('#say').hidden=true;S.leaving=false;done()};
  $('#print').hidden=true;closeW('mc');$('#asks').innerHTML='';$('#say').hidden=true;clearTimeout(act.t);clearTimeout(say.t);S.leaving=true;
  const caption=()=>{S.wait=0;speak('Through the window',after.replace('Through the window: ',''))};
  if(CALM){caption();return at(3200,end)}
- $('#copL').innerHTML='<g transform="translate(-152 0)">'+face(PEOPLE.rp1,'normal')+'</g>';$('#copR').innerHTML='<g transform="translate(158 0)">'+face(PEOPLE.rp2,'normal')+'</g>';
- const loud=mode==='drag',t0=loud?950:1500;g.setAttribute('class','in '+mode);SND.play('march');
- if(loud){SND.play('whistle');burst('REGIMENTAL POLICE!');S.wait=0;look('caught')}else look(p.truth==='sick'?'ill':'hurt');
+ $('#copL').innerHTML='<g transform="translate(-152 0)">'+face(PEOPLE[med?'med1':'rp1'],'normal')+'</g>';$('#copR').innerHTML='<g transform="translate(158 0)">'+face(PEOPLE[med?'med2':'rp2'],'normal')+'</g>';
+ const loud=mode.endsWith('drag'),t0=loud?950:1500;g.setAttribute('class','in '+mode);SND.play('march');
+ if(med)SND.play('siren');if(loud){if(!med)SND.play('whistle');burst(med?'STRETCHER!':'REGIMENTAL POLICE!');S.wait=0;look('caught')}else look(p.truth==='sick'?'ill':'hurt');
  if(mode==='fall'){at(900,()=>{g.append($('#mover'));$('#mover').setAttribute('class','collapse');SND.play('slam');speak('CPL Faizal (medic)','SIR! ...Lim! LIM!')});at(3300,caption);at(6600,end)}
  else if(mode==='other'){at(t0,()=>speak('Regimental police','Not you. ...Where is the rest of your section?'));at(t0+2500,()=>{look('happy');g.setAttribute('class','copsout');SND.play('march');speak(full(p),'...For me, sir? You did that for me?')});at(t0+4600,caption);at(t0+8200,end)}
  else{
-  at(t0,()=>{if(loud){SND.play('slam');SND.play('yelp');look('pain')}else SND.play('sad');g.setAttribute('class','grab '+mode);speak(full(p),line)});
+  at(t0,()=>{if(loud){SND.play('slam');SND.play('yelp');look('pain')}else if(!med)SND.play('sad');g.setAttribute('class','grab '+mode);speak(full(p),line)});
   const go=t0+(loud?1700:2600),out=loud?1900:3000;
   at(go,()=>{g.setAttribute('class','out '+mode);SND.play('march');if(!loud)at(1500,()=>SND.play('march'))});at(go+out,()=>{g.setAttribute('class','gone');caption()});at(go+out+3000,end)}
  setTimeout(()=>{if(!over)$('#scene').addEventListener('pointerdown',end)},600)}
+
+/* he leaves under his own steam: a dance, a slouch or a shuffle */
+function bye(p,k,done){
+ const s=S,keng=p.truth==='keng',c=k==='A'?'slump':k==='C'?(keng?'cheer':'nodw'):keng?'cheer small':'nodw',f=k==='A'?(p.truth==='well'||p.id==='har'?'happy':keng?'hurt':p.truth==='sick'?'ill':'hurt'):keng?'happy':p.truth==='sick'?'ill':'hurt';
+ $('#print').hidden=true;closeW('mc');$('#asks').innerHTML='';$('#say').hidden=true;if(CALM)return done();
+ clearTimeout(act.t);clearTimeout(say.t);S.leaving=true;$('#who').innerHTML=face(p,f,S.bump);$('#mover').setAttribute('class',c);if(c.startsWith('cheer'))SND.play('pop');
+ setTimeout(()=>{if(S!==s)return;S.leaving=false;done()},c==='cheer'?1250:c==='slump'?950:700)}

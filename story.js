@@ -1,6 +1,6 @@
 /* The campaign: six sick parades, evenings, weekends with Ah Ma, and how it ends. */
 let G;
-const newGame=()=>({day:1,co:50,men:50,par:50,strikes:0,cash:100,mem:3,extra:0,bribes:[],log:[],flags:{},study:0,torn:0,bonus:0});
+const newGame=()=>({day:1,co:50,men:50,par:50,strikes:0,cash:100,mem:3,extra:0,bribes:[],log:[],flags:{},study:0,torn:0,bonus:0,slips:0,loose:0,copy:[],cut:false,quiet:false,wrong:0,rank:0});
 const add=(k,n)=>G[k]=Math.max(0,Math.min(100,G[k]+n)),addMem=n=>G.mem=Math.max(0,Math.min(5,G.mem+n));
 const save=()=>{try{localStorage.setItem('reportsick',JSON.stringify(G))}catch(e){}};
 const saved=()=>{try{return JSON.parse(localStorage.getItem('reportsick'))}catch(e){return null}};
@@ -41,18 +41,19 @@ function boot(){
  const s=saved();G=newGame();fresh();S.i=-1;whoKey='';Object.keys(WIN).forEach(k=>$('#w-'+k).hidden=true);$('#asks').innerHTML='';$('#say').hidden=true;S.mood='clinic';tray();cards();task();scene();
  const cast=['lim','har','sin','pri','bal','jon','two','isa'];
  const d=over(`<div class="mugs">${cast.map((c,i)=>portrait(PEOPLE[c],['happy','normal','normal','caught','pain','happy','caught','act'][i])).join('')}</div><h1>REPORT SICK</h1><p class="tag">You are the only doctor in camp. Everybody in the queue says he is dying. One of them might be.</p>
- <div class="opts">${s&&s.day>1?`<button class="b98 go" id="cont">Continue: ${DAYS[s.day].when}</button>`:''}<button class="b98 ${s&&s.day>1?'':'go'}" id="new">New game</button></div>`,'title');
- $('#new').onclick=()=>{wipe();G=newGame();startDay()};if($('#cont'))$('#cont').onclick=()=>{G=Object.assign(newGame(),s);startDay()};d.querySelector('.go').focus()}
+ ${found_().length?`<p><b>Endings found: ${found_().length} of ${Object.keys(ENDS).length}</b></p>`:''}<div class="opts">${s&&s.day>1?`<button class="b98 go" id="cont">Continue: ${DAYS[s.day].when}</button>`:''}<button class="b98 ${s&&s.day>1?'':'go'}" id="new">New game</button></div>`,'title');
+ $('#new').onclick=()=>{wipe();G=newGame();$('#dlg').hidden=true;play(SC.intro(),startDay)};if($('#cont'))$('#cont').onclick=()=>{G=Object.assign(newGame(),s);startDay()};d.querySelector('.go').focus()}
 function startDay(){
- save();const D=DAYS[G.day];fresh();hudKey='';whoKey='';$('#floor').innerHTML='';books();chat();cards();tray();task();scene();hud();$('#asks').innerHTML='';$('#say').hidden=true;
+ save();PEOPLE.you.rk=RANK();const D=DAYS[G.day];fresh();const bad=morning();hudKey='';whoKey='';$('#floor').innerHTML='';books();chat();cards();tray();task();scene();hud();$('#asks').innerHTML='';$('#say').hidden=true;
  if(G.day===4&&(G.flags.des==='C'||G.flags.des==='BS')){G.extra=2;add('co',-10)}
- const [id,ex,L]=D.brief();
- over(`<div class="when">${D.when}</div><h1>${D.title}</h1>${talk(id,ex,L)}${D.tool?`<p class="newtool">${ico(D.tool[0])} ${D.tool[1]}</p>`:''}
+ const [id,ex,L]=D.brief(),page=()=>{over(`<div class="when">${D.when}</div><h1>${D.title}</h1>${talk(id,ex,L)}${bad.length?`<div class="bill"><b>Because of last time</b><ul>${bad.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${D.tool?`<p class="newtool">${ico(D.tool[0])} ${D.tool[1]}</p>`:''}
  ${D.how?'<ul><li><b>Grab a tool and use it on him.</b> Or poke him with your bare hand.</li><li><b>Throw evidence at his face</b> when it breaks his story.</li><li><b>Write his MC,</b> then slam the stamp.</li></ul><p>Anyone you don\'t see by 1000 goes back untreated, and you sign extra. <b>A man with a reason to lie may still be sick.</b></p>':''}<button class="b98 go" id="ok">Open the door</button>`,'brief');
- $('#ok').onclick=()=>{$('#dlg').hidden=true;$('#dlg').innerHTML='';next()};$('#ok').focus()}
+ $('#ok').onclick=()=>{$('#dlg').hidden=true;$('#dlg').innerHTML='';next()};$('#ok').focus()};
+ if(G.day===4){$('#dlg').hidden=true;play(SC.desCaught(G.flags.des),page)}else page()}
 
 /* ---------- what your stamps did ---------- */
-function judge(l){const p=PEOPLE[l.id],c=l.c,t=p.truth,ok=(p.good||(t==='keng'?['A']:t==='sick'?['C','R']:t==='well'?['A']:[])).includes(c);
+function judge(l){if(l.c==='L'){add('men',-3);add('par',-4);return}if(l.c==='N'){add('men',-14);add('par',-12);G.strikes++;l.strike=1;return}
+ const p=PEOPLE[l.id],c=l.c,t=p.truth,ok=(p.good||(t==='keng'?['A']:t==='sick'?['C','R']:t==='well'?['A']:[])).includes(c);
  if(t==='keng'){add('co',{A:4,B:-2,C:-6,R:-4,X:5,U:0}[l.k]);add('men',{A:0,B:1,C:1,R:0,X:-5,U:-1}[l.k])}
  else if(ok){add('men',6);add('par',4);if(l.k!=='A')add('co',-3)}
  else if(t!=='story'||l.k==='X'){add('men',-7);add('par',t==='sick'?-9:-4);if(t==='sick'){G.strikes++;l.strike=1}}
@@ -61,25 +62,27 @@ function judge(l){const p=PEOPLE[l.id],c=l.c,t=p.truth,ok=(p.good||(t==='keng'?[
  if(l.id==='goh'){G.flags.goh=l.k==='R'?'R':'no';if(l.k==='R')G.co=55;else add('co',15)}
  if(l.id==='mum'&&l.k==='X')add('par',-25);if(l.id.startsWith('lim')&&l.k==='X')G.flags.limx=1}
 const nice=k=>k==='U'?'Not seen':LABEL[k][0]+LABEL[k].slice(1).toLowerCase();
-const row=(l,i,o)=>{const p=PEOPLE[l.id];return `<div class="row turn" style="animation-delay:${.3+i*.5}s">${portrait(p,l.strike?'ill':l.k==='X'?'caught':l.k==='C'?'happy':'normal')}<div class="who"><b>${full(p)}</b><em>${p.opts&&p.opts[l.k]?p.opts[l.k]:nice(l.k)}${l.x?', '+l.x+(l.x===1?' excuse':' excuses'):''}</em></div><div>${o||l.o}</div></div>`};
+const row=(l,i,o)=>{const p=PEOPLE[l.id];return `<div class="row turn" style="animation-delay:${.3+i*.5}s">${portrait(p,l.strike?'ill':l.k==='X'?'caught':l.k==='C'?'happy':'normal')}<div class="who"><b>${full(p)}</b><em>${p.opts&&p.opts[l.k]?p.opts[l.k]:nice(l.k)}${l.x?', '+l.x+(l.x===1?' excuse':' excuses'):''}${l.c==='L'?', then MAN DOWN. You ran.':l.c==='N'?', then MAN DOWN. You finished the queue.':''}</em></div><div>${o||l.o}</div></div>`};
 function finish(){
  S.run=false;S.mood='book';$('#say').hidden=true;
  const un=S.unseen.map(i=>({id:S.list[i].id,i,k:'U',c:'U',o:S.list[i].out.U,x:0})),L=[...S.log,...un].sort((a,b)=>a.i-b.i);
  L.forEach(judge);if(un.length){G.extra+=un.length>1?2:1;add('co',-6)}G.log.push(...L);
  const out=L.filter(l=>l.k==='C'||l.k==='R').length,boss=G.day===4&&G.flags.goh==='R'||G.flags.goh==='R'?'CPT Ravi':'The CO';
  const co=un.length?`"${un.length===1?'One of my men':un.length+' of my men'} stood outside your door, Doc, and nobody saw ${un.length===1?'him':'them'}. You sign ${un.length>1?'two extras':'one extra'}."`:out>=3?'"Queue cleared. So is my battalion."':'"Queue cleared. Good." It is the nicest thing he has ever said.';
- over(`<h1>The black book</h1><div class="when">${DAYS[G.day].when}, and what came after</div>${L.map((l,i)=>row(l,i)).join('')}<p><b>${boss}.</b> ${co}</p><button class="b98 go" id="ok">Evening</button>`,'book');
- if(!CALM)L.forEach((r,i)=>setTimeout(()=>{if($('.page.book'))SND.play('page')},300+i*500));$('#ok').onclick=evening}
+ play(dayScenes(L),()=>{
+ over(`<h1>The black book</h1><div class="when">${DAYS[G.day].when}, and what came after</div>${L.map((l,i)=>row(l,i)).join('')}${(S.costs||[]).length||G.copy.length?`<div class="bill"><b>What it cost you</b><ul>${(S.costs||[]).map(x=>`<li>${x}</li>`).join('')}${G.copy.length&&G.day<6?`<li><b>-${lostTime()} minutes next sick parade</b> ${G.copy.length===1?'One faker got':G.copy.length+' fakers got'} away with it. Their friends were watching.</li>`:''}</ul></div>`:''}<p><b>${boss}.</b> ${co}</p><button class="b98 go" id="ok">Evening</button>`,'book');
+ if(!CALM)L.forEach((r,i)=>setTimeout(()=>{if($('.page.book'))SND.play('page')},300+i*500));$('#ok').onclick=evening})}
 
 /* ---------- evening: pick one thing ---------- */
 const HINT={1:'"One tomorrow is really sick, sir. He will tell you a story that sounds fake."',2:'"The fourth edition is out. If a man says he forgot who he is, drop some money near him."',3:'"There\'s a boy who only comes on Tuesdays. Look at his back, sir."',4:'"Monday, count the arms on the tall one, sir."',5:'"If Lim ever stops joking, sir, don\'t wait. Cool him first. Then call the ambulance."'};
 function evening(){
+ if(G.strikes<3&&demotion(evening))return;
  const L=G.log.slice(-S.list.length),st=L.filter(l=>l.strike),post=[];
  st.forEach(l=>post.push(`<b>Medical Council:</b> "We are writing about ${full(PEOPLE[l.id])}. This is letter ${G.strikes} of 3."`));
  if(G.par<30)post.push('<b>Hotline:</b> "Doctor, you have eleven new complaints. One of them is a poem."');else if(G.par>62)post.push('<b>Mdm Tan:</b> "Pineapple tarts at guardroom. Don\'t share with the CO."');
  if(G.men>62)post.push('Someone has left a packet drink on your desk. Then you see that there are nine.');else if(G.men<35)post.push('The canteen goes quiet when you sit down.');
  if(G.bribes.length===1)post.push('An unknown number: "Nice doing business with you doctor 👍"');else if(G.bribes.length>1)post.push('An unknown number: a photo of your hand, taking an envelope. No message.');
- if(G.strikes>=3)return ending('struck');if(G.bribes.length>1&&G.day>=5||G.par<=8)return ending('viral');if(G.co<=12)return ending('machine');
+ if(G.strikes>=3)return ending('struck');if(G.bribes.length>1&&G.day>=5||G.par<=8)return ending('viral');if(G.men<=10)return ending('nobody');if(G.co<=12)return ending('machine');
  const O=[['sleep','Sleep early','You start tomorrow with 10 extra minutes.'],['study','Study for the specialist exam',['The book is 1,400 pages.','Page 212. You dreamt about page 211.','You understand page 300. You tell nobody.'][Math.min(2,G.study)]],['kopi','Kopi with Faizal','He always knows who is coming.'],['ama','Call Ah Ma','She is always awake.']];
  if(G.day===5&&G.torn>=4)O.push(['keng','Read the Keng Bible again','You practise in the mirror. Just to see.']);
  over(`<div class="when">Evening</div><h1>You have time for one thing</h1>${post.map(x=>`<p class="post2">${x}</p>`).join('')}<p class="purse">${ico('note')} $${G.cash} &nbsp; Extra duties this week: <b>${G.extra}</b></p><div class="choices">${O.map(o=>`<button data-e="${o[0]}"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>`,'brief');
@@ -96,7 +99,7 @@ function advance(){if(G.day>=6)return ending();G.day++;startDay()}
 const AMA=['"You are the doctor? Sit, sit. I am waiting for my grandson. He is also a doctor."','"Ah Huat? You came back from the ship already?" Ah Huat is your uncle. He died in 1998.','"You are... Ah Boy. Right? Ah Boy." She looks pleased to get it.','"Ah Boy! So thin! The army never feed you?"','"Ah Boy! I heard the lift. I know your walk."','"Ah Boy! Captain! I told the whole block. The uncle at the lift is scared of you."'];
 const DO={cook:['Cook with her',['She corrects how you cut spring onion. "Like that also can be a doctor?"','She makes your soup without tasting it. It is perfect. Her hands remember everything.','She salts the soup twice. You drink all of it.']],photo:['Look at the photos',['A photo of you at five, in a toy stethoscope. "This one is a naughty boy. Always checking my heart."','She names everyone in the wedding photo. All forty of them. She stops at you.','She points at a photo of you. "He\'s very handsome. Is he married?"']],walk:['Walk to the market',['She introduces you to the fish uncle as "my grandson, the general".','She holds your arm crossing the road. You\'re not sure who is helping who.','She walks to the old block by habit. It was torn down in 2009. You both stand there for a while.']]};
 function weekend(){
- S.mood='home';const w=G.day/2,miss=Math.min(2,G.extra);let free=2-miss,done=[];G.cash+=100;addMem(-1);
+ S.mood='home';const w=G.day/2,miss=Math.min(2,G.extra);let free=2-miss,done=[];G.cash+=PAY[G.rank||0];addMem(-1);
  const page=(txt,btns,ex)=>{over(`<div class="flat">${flat(G.mem,ex)}</div><div class="when">Weekend ${w} of 3. Pay day: you have $${G.cash}</div>${txt}<div class="choices">${btns}</div>`,'home')};
  const leave=()=>{G.extra=0;over(`<div class="flat">${flat(G.mem)}</div><h1>${G.day>=6?'Sunday night':'Back to camp'}</h1><p>${G.mem>=4?'She packs you enough food for a platoon.':G.mem>=2?'At the door she says your name, slowly, like a password.':'At the door she says, "Tell my grandson to come home early."'}</p><button class="b98 go" id="ok">${G.day>=6?'One last thing':'Book in'}</button>`,'home');$('#ok').onclick=advance;$('#ok').focus()};
  const visit=()=>{if(!free)return leave();const day=free===2?'Saturday':miss?'Sunday':'Sunday';
@@ -105,29 +108,19 @@ function weekend(){
  if(!miss)return visit();
  const fee=miss*80;page(`<h1>You signed ${miss===2?'two extras':'an extra'}</h1><p>${miss===2?'No going home this weekend.':'You lose Saturday.'} Someone has to be with her.</p>`,`${G.cash>=fee?`<button data-p="1"><b>Pay a carer, $${fee}</b><span>She'll be safe. She'll ask the carer where you are.</span></button>`:`<button disabled><b>Pay a carer, $${fee}</b><span>You have $${G.cash}.</span></button>`}<button data-p="0"><b>Hope that she'll be fine</b><span>It's only ${miss===2?'two days':'one day'}.</span></button>`,'normal');
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const pay=b.dataset.p==='1';if(pay)G.cash-=fee;else addMem(-miss-1);SND.play(pay?'page':'sad');
-  page(pay?'<h1>The carer calls</h1><p>"She\'s fine, Doctor. She set a place for you at dinner. Both days. I didn\'t know what to say, so I ate it."</p>':'<h1>A neighbour calls</h1><p>Ah Ma is at the bus stop opposite your camp. She has an umbrella, and soup in a flask. She has been there since the morning, waiting for you to book out. She is wearing your old school jacket.</p>','<button id="go"><b>Go on</b></button>',pay?'normal':'hurt');$('#go').onclick=visit})}
+  const after=()=>{page(pay?'<h1>The carer calls</h1><p>"She\'s fine, Doctor. She set a place for you at dinner. Both days. I didn\'t know what to say, so I ate it."</p>':'<h1>A neighbour brings her home</h1><p>She was wearing your old school jacket. She asks the neighbour if he has seen you. She describes you when you were nine.</p>','<button id="go"><b>Go on</b></button>',pay?'normal':'hurt');$('#go').onclick=visit};
+  if(pay)after();else{$('#dlg').hidden=true;play(SC.bus(),after)}})}
 
 /* ---------- endings ---------- */
-const END_={
-struck:['Struck Off','you','hurt',['Three letters. A room of very calm people. They read out three names, slowly, and you remember every face.','A new MO arrives on Monday. Somebody hands her a mug that isn\'t hers. You watch them lock your drawer.']],
-viral:['Trending','mdm','caught',['It is on every phone in the country by lunch. "ARMY DOCTOR: HOW MUCH FOR YOUR SON?"','You explain yourself to a panel. Halfway through, you realise that you agree with them.']],
-machine:['MC Machine','rav','pain',['There is nobody left to train. The Exercise is cancelled for lack of an Exercise. You are posted to a store, to count blankets.','The blankets have already been counted. You sent nine men to do it. There\'s a chat sticker of your face. It says "2 DAYS CAN?"']],
-keng:['Keng King','you','act',['You wake up on Thursday and don\'t get up. You drink a hot Milo. You choose a leg. You remember which leg.','The queue is long. The door opens. There is a new MO at your desk, tired already, looking at the clock.','<b>"Yes?" she says. "What\'s wrong with you?"</b>','You open your mouth. For the first time, you don\'t know if you\'re lying.']],
-best:['Steady Lah, Doc','lim','happy',['There is no letter. There is no specialist place, not this year.','On your last day you walk to the gate, and the whole battalion is standing along the road. Nobody ordered it.','Lim has reported sick to skip the parade. He is right at the front, in a wheelchair, on a drip. It says 100Minus.']],
-fav:['CO\'s Favourite','you','sleep',['The letter is glowing. You get the specialist place. Everyone shakes your hand.','On your last morning you open the clinic door and there is no queue. "Healthy battalion, Doc," someone says.','They aren\'t healthy. They have just stopped coming.']],
-book:['Book Out','ama','happy',['The reports call you average. The letter is two lines long. One of them is your name.','It\'s Saturday. You buy kaya toast on the way home. You take the stairs, because she likes to listen for your walk.','<b>"Ah Boy," she says, before you even knock.</b>']],
-next:['Next!','fai','normal',['You didn\'t save everyone. You didn\'t break. There will be a Monday, and a queue, and someone with a duck.','The black book is nearly full. Faizal has already bought you a new one.']]};
 const LATER={
  teo:c=>({C:'He finished his confinement. The rent got paid and his sister stayed in school. When he booked out for the last time he left a packet of hor fun on your table, and a ladle.',BS:'For two weeks he was home every night, legally, because of two words you wrote. The rent got paid. His sister stayed in school. She\'s studying law.',X:'Detention barracks. His release date was pushed back. His sister still has the wok. She has his forearms now.'}[c]||'Detention barracks. His release date was pushed back. His sister never went back to poly. The stall has a good review. It says, "Ask for the girl."'),
- goh:c=>c==='R'?'Two blocked arteries, cleared in time. He retired early. He walked his daughter to her first day of work, slowly, and sent you the photo without a caption.':'He went down on the parade square, in the middle of the opening speech for Exercise Steady Tiger. Faizal did the CPR. It took eleven minutes. He is alive. He doesn\'t say much. You never told anyone.'};
+ goh:c=>c==='R'?'Two blocked arteries, cleared in time. He retired early. He walked his daughter to her first day of work, slowly, and sent you the photo without a caption.':'He went down on the parade square, in the middle of the opening speech for Exercise Steady Tiger. Faizal did the CPR. He did it for thirty-one minutes. The flag was at half-mast for three days. You never told anyone.'};
 function ending(force){
- wipe();S.mood='book';const lim=got('lim3').c,safe=lim==='R'||lim==='RI';
- const e=force||(safe&&G.men>=58&&G.flags.goh==='R'?'best':G.co>=62&&(!safe||G.men<50)?'fav':G.bribes.length>1?'viral':G.mem>=4?'book':'next'),[t,id,ex,L]=END_[e];
- SND.play(e==='best'||e==='book'?'horn':'sad');
- over(`<div class="when">Ending</div><h1>${t}</h1>${talk(id,ex,L)}<button class="b98 go" id="ok">Open the black book</button>`,'brief');
- $('#ok').onclick=()=>{
-  const des=G.log.find(l=>l.id==='teo');
-  over(`<h1>The black book</h1><div class="when">Everyone you stamped, and what became of them</div>${G.log.filter(l=>l.id!=='teo1').map((l,i)=>row(l,Math.min(i,3)*.4,LATER[l.id]&&LATER[l.id](l.c))).join('')}
-  <p><b>Ah Ma.</b> ${AMA[G.mem]}</p>${G.study>2&&e!=='struck'&&e!=='viral'?'<p><b>The exam.</b> You passed. Page 212 came out.</p>':''}
-  ${des?'<div class="q">PTE Desmond Teo. Would you sign the same again?</div><button class="b98 go" data-y>Yes</button> <button class="b98 go" data-y>No</button>':'<button class="b98 go" data-y>Close the book</button>'}`,'book');
-  document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{over('<div class="when">Monday</div><h1>0845</h1><p>The queue is already outside.</p><button class="b98 go" id="ok">Report for duty</button>','brief');$('#ok').onclick=boot})}}
+ wipe();S.mood='sad';$('#dlg').hidden=true;const lim=got('lim3').c,safe=lim==='R'||lim==='RI';
+ const e=force||(!safe?(G.flags.fai==='X'?'drawer':'chairs'):G.flags.goh!=='R'?'half':G.mem<=0?'visit':G.bribes.length>1?'viral':G.co>=62&&G.men<50?'fav':G.men>=58?'best':G.mem>=4?'book':'next'),E=ENDS[e];
+ const f=found_();if(!f.includes(e)){f.push(e);try{localStorage.setItem('reportsick_endings',JSON.stringify(f))}catch(x){}}
+ play(E.s(),()=>{S.mood='sad';
+  over(`<div class="when">${E.g?'Ending':'Bad ending'}</div><h1>${E.t}</h1><p>Endings found: <b>${f.length} of ${Object.keys(ENDS).length}</b></p><button class="b98 go" id="ok">Open the black book</button>`,'brief');
+  $('#ok').onclick=()=>{
+   over(`<h1>The black book</h1><div class="when">Everyone you stamped, and what became of them</div>${G.log.filter(l=>l.id!=='teo1').map((l,i)=>row(l,Math.min(i,3)*.4,LATER[l.id]&&LATER[l.id](l.c))).join('')}
+   <p><b>Ah Ma.</b> ${AMA[G.mem]}</p>${G.study>2&&!['struck','viral','keng','machine'].includes(e)?'<p><b>The exam.</b> You passed. Page 212 came out.</p>':''}<button class="b98 go" id="ok">Close the book</button>`,'book');$('#ok').onclick=boot}})}

@@ -14,7 +14,7 @@ const AFTER=[['There is official help for this.','I know, sir. Need forms, need 
 
 let S={i:-1,list:[],t:525,span:75,face:'normal',log:[],unseen:[],cards:[],chat:[],used:{},bump:0};
 const P=()=>S.list[S.i];
-function fresh(){const list=DAYS[G.day].list.map(id=>PEOPLE[id]),span=list.length*15+(G.bonus||0);G.bonus=0;
+function fresh(){const list=DAYS[G.day].list.map(id=>PEOPLE[id]),span=Math.max(list.length*9,list.length*15+(G.bonus||0)-lostTime());G.bonus=0;
  S={list,span,i:-1,t:END-span,run:false,closed:false,cards:[],bump:0,used:{},found:false,confessed:false,face:'normal',line:'',who:'',f:null,log:[],unseen:[],chat:[],unread:0,sent:0,z:10,paused:false,called:false}}
 function full(p){return (p.rk+' '+p.n).trim()}
 function spend(n){if(S.closed)return;cost(n);S.t=Math.min(END,S.t+n);after()}
@@ -28,10 +28,12 @@ function after(){
 
 /* ---------- patients come and go ---------- */
 function next(){
+ if(aftermath())return;
  $('#print').hidden=true;drop();const N=S.list.length;
  if(S.i===N-1)return finish();
  let late=false;
  if(S.closed&&S.i<N-1){for(let k=S.i+1;k<N-1;k++)S.unseen.push(k);late=true;S.i=N-1}else S.i++;
+ if(P().id==='fai')return finale();
  const p=P();Object.assign(S,{cards:[],used:{},found:!!p.found&&!Array.isArray(p.found),confessed:false,bump:0,base:p.f,face:p.f,f:{k:'',d:{B:7,C:2},ex:new Set()},run:true});
  cards();tray();record();spy();acts();closeW('mc');closeW('soc');openW('rec');hud();swap(late);
  if(p.paper)card('paper','paper',p.paper);
@@ -99,19 +101,19 @@ function lines(){const f=S.f,o=[],T=TODAY();
 function cert(){const p=P(),L=lines(),no=dmy(TODAY()).split('/').reverse().join('').slice(2)+'M00'+(681+S.i);
  return `<div class="cert"><header><i>Duplicate</i><h3>Medical Certificate</h3>Pulau Kosong Armed Forces${crest()}</header><dl class="kv"><dt>Date</dt><dd>: ${dmy(TODAY())}</dd><dt>MC No</dt><dd>: ${no}</dd><dt>Name</dt><dd>: ${p.n.toUpperCase()}</dd><dt>ID No</dt><dd>: <span class="ink"></span></dd></dl>
  <div style="margin-top:10px">This is to certify that the above-named was attended to and is:</div><ol>${L.map(x=>`<li>${x}</li>`).join('')||'<li>&nbsp;</li>'}</ol><div class="last">- Last Entry -</div>
- <div style="margin-top:12px">Pulau Kosong Medical Centre</div><div class="ft"><span>Last Updated by: CPT (DR) YOU<br>Form No. ${no}</span><span>Printed Date: ${dmy(TODAY())}</span></div><div class="last">1 of 1</div></div>`}
+ <div style="margin-top:12px">Pulau Kosong Medical Centre</div><div class="ft"><span>Last Updated by: ${RANK()} (DR) YOU<br>Form No. ${no}</span><span>Printed Date: ${dmy(TODAY())}</span></div><div class="last">1 of 1</div></div>`}
 function mc(){const f=S.f,o=P().opts||{},r=(k,t)=>o[k]===null?'':`<label><input type="radio" name="k" value="${k}" ${f.k===k?'checked':''} ${k==='X'&&!S.found?'disabled':''}> ${o[k]||t}${k==='X'&&!S.found?' (get proof first)':''}</label>`,sc=$('#exs')?.scrollTop||0;
  $('#form').innerHTML=`<fieldset><legend>Decision</legend>${r('A','Fit for duty')}${r('B','Light duty')}${r('C','Medical leave (MC)')}${r('R','Refer to hospital')}${r('X','Charge for malingering')}</fieldset>
  ${f.k==='B'||f.k==='C'?`<fieldset><legend>How long</legend><select id="days" aria-label="How long">${(f.k==='B'?[3,7,14,84]:[1,2,5]).map(n=>`<option value="${n}" ${f.d[f.k]===n?'selected':''}>${n===84?'84 days, permanent':n+(n===1?' day':' days')}</option>`).join('')}</select></fieldset>`:''}
  ${f.k==='B'?`<fieldset><legend>Excuses</legend><div id="exs" tabindex="-1">${EXC.map((x,i)=>`<label><input type="checkbox" value="${i}" ${f.ex.has(x)?'checked':''}> ${x}</label>`).join('')}</div></fieldset>`:''}<button class="b98 go" id="doprint" ${f.k?'':'disabled'}>Print</button>`;
  if($('#exs'))$('#exs').scrollTop=sc;$('#prev').innerHTML=cert();$('#doprint').onclick=print_}
-function offer(){const p=P();if(p.bribe&&!S.offered){S.offered=true;acts();say(p.bribe[1],'happy')}}
+function offer(){const p=P();if(p.confess&&!S.confessed){confess();return mc()}if(p.bribe&&!S.offered){S.offered=true;acts();say(p.bribe[1],'happy')}}
 /* he watches you fill in the form */
 function begs(k){const p=P();
  if(p.truth==='keng')say({A:'Sir... sir. Sir. Think about it.',B:'How light is light, sir?',C:'*tries very hard not to smile*',R:'Hospital?! Wah, no need until like that.',X:'SIR.'}[k],{A:'caught',C:'happy',X:'caught',R:'caught'}[k]);
  else if(p.id==='har')say({A:'Yes. That one, sir.',B:'...Light duty, sir?',C:'I don\'t need rest, sir.',R:'Sir, no. Please.',X:'For what, sir?'}[k],k==='A'?'happy':'hurt');
  else if(p.id==='goh'&&k==='R')say('Put the pen down, Doc.','normal')}
-function print_(){if(P().confess&&!S.confessed){closeW('mc');return confess()}
+function print_(){
  S.run=false;S.stamps=0;drop();$('#balloon').hidden=true;$('#paper').innerHTML=cert();$('#under').innerHTML='<p>Slam the stamp anywhere. The first one counts.</p><button class="b98" id="back">Wait. Go back.</button>';
  $('#back').onclick=()=>{$('#print').hidden=true;S.run=true};$('#print').hidden=false;SND.play('print');const w=$('#paper');w.classList.remove('printing');void w.offsetWidth;w.classList.add('printing');w.focus({preventScroll:true})}
 /* the stamp goes where you click, as many times as you like */
@@ -124,6 +126,7 @@ function stampIt(e){
  if(f.k==='B'){EXC.forEach(x=>{if(f.ex.has(x)&&JOKE[x])o+=' '+JOKE[x]});if(f.ex.has('Aircon')&&f.ex.has('Working in Non-Aircon Environment'))o+=' Excused from aircon and from no aircon, he now lives in the doorway.'}
  S.log.push({id:p.id,i:S.i,k:f.k,c,o,x:f.k==='B'?f.ex.size:0});S.offered=false;
  const re=(p.re||{})[c]||(p.re||{})[f.k]||DEF.re[f.k];
- $('#under').innerHTML=`<p><b>${full(p)}:</b> ${re.replace(/\*(.+?)\*/g,'<i>$1</i>')}</p><p>${winOf(p,f.k)}</p><button class="b98 go" id="nx">${S.i===S.list.length-1?'End sick parade':'NEXT!'}</button>`;$('#nx').onclick=next;
+ $('#under').innerHTML=`<p><b>${full(p)}:</b> ${re.replace(/\*(.+?)\*/g,'<i>$1</i>')}</p><p>${winOf(p,f.k)}</p><button class="b98 go" id="nx">${S.i===S.list.length-1?'End sick parade':'NEXT!'}</button>`;$('#nx').onclick=()=>bye(p,f.k,next);
+ if(f.k==='R'&&p.id!=='goh'){$('#under').innerHTML='<p>There is a siren outside.</p><button class="b98 go" id="nx">CALL THE STRETCHER!</button>';$('#nx').onclick=()=>arrest(p,re,winOf(p,'R'),next,1)}
  if(f.k==='X'){$('#under').innerHTML=`<p>There are boots in the corridor.</p><button class="b98 go" id="nx">${p.id==='aun'?'Send them to his section':{keng:'TAKE HIM AWAY!'}[p.truth]||'Open the door'}</button>`;$('#nx').onclick=()=>arrest(p,re,winOf(p,'X'),next)}
 if(key)$('#nx').focus()}

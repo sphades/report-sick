@@ -1,4 +1,4 @@
-/* Cutscenes: small animated shots, one line each. Click to go on. */
+/* Cutscenes: small animated shots, one line each. Click to go on; with auto they go on by themselves. */
 Object.assign(PEOPLE,{
  haf:{id:'haf',n:'Hafiz',tag:'HAFIZ',voice:310,art:{skin:'#c48a58',top:66,mid:156,chin:246,hT:66,hM:68,hJ:50,sep:28,er:20,ey:150,ny:184,my:212,mw:24,ear:18,hair:'botak',bs:42,bl:36,hp:34,limb:18,prop:''}},
  sis:{id:'sis',n:'His sister',tag:'',voice:390,art:{skin:'#dda878',top:58,mid:152,chin:246,hT:68,hM:68,hJ:46,sep:29,er:21,ey:146,lash:1,nose:'bulb',ny:180,my:212,mw:20,ear:17,hair:'bun',bs:40,bl:36,hp:38,limb:16,wear:'#7fb2d6',slip:1,prop:''}},
@@ -43,19 +43,21 @@ const BG={
 function shot(q){const bg=BG[q.bg](q),A=(q.a||[]).map(actor).join('');return `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice"><g class="cam ${q.cam||'in'}" ${q.grey?`style="filter:saturate(${q.grey})"`:''}>${bg.b||''}${A}${bg.f||''}</g></svg>`}
 
 /* ---------- playing ---------- */
-function play(L,done){
+function play(L,done,auto){
  L=(L||[]).filter(Boolean);if(!L.length)return done();
- const mood=S.mood;let i=-1,t,full_=false,over_=false,d=$('#cut');if(d)d.remove();d=document.createElement('div');d.id='cut';d.innerHTML='<div class="stage"></div><div class="cap" aria-live="polite"></div><button class="skip">Skip scene</button>';document.body.append(d);document.body.classList.add('cutting');
+ const mood=S.mood;let i=-1,t,hold,full_=false,over_=false,d=$('#cut');if(d)d.remove();d=document.createElement('div');d.id='cut';d.innerHTML='<div class="stage"></div><div class="cap" aria-live="polite"></div><button class="skip">Skip scene</button>';document.body.append(d);document.body.classList.add('cutting');
  const st=d.querySelector('.stage'),cap=d.querySelector('.cap');
- const end=()=>{if(over_)return;over_=true;clearInterval(t);removeEventListener('keydown',key);S.mood=mood;document.body.classList.remove('cutting');d.classList.add('gone');setTimeout(()=>d.remove(),CALM?0:350);done()};
- const next_=()=>{if(++i>=L.length)return end();const q=L[i],keep=q.bg===undefined;S.mood=q.m||S.mood===mood&&!i?(q.m||'sad'):S.mood;
+ const wait_=ms=>{clearTimeout(hold);if(auto&&!over_)hold=setTimeout(()=>document.hidden?wait_(1000):next_(),ms)};
+ const end=()=>{if(over_)return;over_=true;clearInterval(t);clearTimeout(hold);removeEventListener('keydown',key);S.mood=mood;document.body.classList.remove('cutting');d.classList.add('gone');setTimeout(()=>d.remove(),CALM?0:350);done()};
+ const next_=()=>{clearTimeout(hold);if(++i>=L.length)return end();const q=L[i],keep=q.bg===undefined;S.mood=q.m||S.mood===mood&&!i?(q.m||'sad'):S.mood;
   if(!keep){const n=document.createElement('div');n.className='sh';n.innerHTML=shot(q);const o=[...st.children];st.append(n);setTimeout(()=>o.forEach(x=>x.remove()),CALM?0:420)}
   if(q.x)(Array.isArray(q.x)?q.x:[q.x]).forEach((x,k)=>setTimeout(()=>{if(!over_&&L[i]===q)SND.play(x)},k*350+(q.xd||0)));
   if(q.shake){st.classList.remove('shake');void st.offsetWidth;st.classList.add('shake')}
   const w=q.w?PEOPLE[q.w]:null,text=q.t||'';cap.className='cap'+(w?'':' tell');cap.innerHTML=(w?`<b>${w.id==='you'?'You':full(w)}</b>`:'')+[...text].map(c=>c===' '?' ':`<span>${c}</span>`).join('');
   const cs=[...cap.querySelectorAll('span')];let k=0;full_=false;clearInterval(t);
-  if(CALM||!cs.length){cs.forEach(c=>c.classList.add('on'));full_=true;return}
-  t=setInterval(()=>{if(k>=cs.length){clearInterval(t);full_=true;return}cs[k].classList.add('on');if(w&&k%3===0)SND.play('blip',w.voice||260);k++},w?38:30);
-  cap.done=()=>{clearInterval(t);cs.forEach(c=>c.classList.add('on'));full_=true}};
+  const said=()=>{clearInterval(t);cs.forEach(c=>c.classList.add('on'));full_=true;wait_(1900+text.length*(CALM?55:22))};
+  if(CALM||!cs.length)return said();
+  t=setInterval(()=>{if(k>=cs.length)return said();cs[k].classList.add('on');if(w&&k%3===0)SND.play('blip',w.voice||260);k++},w?38:30);
+  cap.done=said};
  const go=()=>full_?next_():cap.done&&cap.done(),key=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();go()}if(e.key==='Escape')end()};
  d.onclick=e=>e.target.closest('.skip')?end():go();addEventListener('keydown',key);next_()}

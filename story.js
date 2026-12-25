@@ -42,7 +42,7 @@ function boot(){
  const cast=['lim','har','sin','pri','bal','jon','two','isa'];
  const d=over(`<div class="mugs">${cast.map((c,i)=>portrait(PEOPLE[c],['happy','normal','normal','caught','pain','happy','caught','act'][i])).join('')}</div><h1>REPORT SICK</h1><p class="tag">You are the only doctor in camp. Everybody in the queue says he is dying. One of them might be.</p>
  ${found_().length?`<p><b>Endings found: ${found_().length} of ${Object.keys(ENDS).length}</b></p>`:''}<div class="opts">${s&&s.day>1?`<button class="b98 go" id="cont">Continue: ${DAYS[s.day].when}</button>`:''}<button class="b98 ${s&&s.day>1?'':'go'}" id="new">New game</button></div>`,'title');
- $('#new').onclick=()=>{wipe();G=newGame();$('#dlg').hidden=true;play(SC.intro(),startDay)};if($('#cont'))$('#cont').onclick=()=>{G=Object.assign(newGame(),s);startDay()};d.querySelector('.go').focus()}
+ $('#new').onclick=()=>{wipe();G=newGame();$('#dlg').hidden=true;play(SC.intro(),startDay,true)};if($('#cont'))$('#cont').onclick=()=>{G=Object.assign(newGame(),s);startDay()};d.querySelector('.go').focus()}
 function startDay(){
  save();PEOPLE.you.rk=RANK();const D=DAYS[G.day];fresh();const bad=morning();hudKey='';whoKey='';$('#floor').innerHTML='';books();chat();cards();tray();task();scene();hud();$('#asks').innerHTML='';$('#say').hidden=true;
  if(G.day===4&&(G.flags.des==='C'||G.flags.des==='BS')){G.extra=2;add('co',-10)}
